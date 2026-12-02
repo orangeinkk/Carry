@@ -58,3 +58,6 @@ declare e events; begin
   return e; end $$;
 
 alter publication supabase_realtime add table tasks, task_assignees;
+
+-- Lets other members' phones see task deletions live (filtered realtime needs the old row).
+alter table tasks replica identity full;

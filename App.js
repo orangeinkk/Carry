@@ -418,6 +418,35 @@ function LoadTab({ ctx, eid, members, tasks, reload, go }) {
   </>);
 }
 
+/* ---------- edit task ---------- */
+function EditTask({ open, onClose, ctx, task, reload }) {
+  const [title, setTitle] = useState(task.title);
+  const [desc, setDesc] = useState(task.description || '');
+  const [size, setSize] = useState(task.effort_size);
+  useEffect(() => {
+    if (open) { setTitle(task.title); setDesc(task.description || ''); setSize(task.effort_size); }
+  }, [open]);
+  const changed = title.trim() !== task.title || desc.trim() !== (task.description || '') || size !== task.effort_size;
+  const save = async () => {
+    const { error } = await supabase.from('tasks').update({ title: title.trim(), description: desc.trim() || null, effort_size: size }).eq('id', task.id);
+    if (error) return Alert.alert('Could not save the task', error.message);
+    ctx.log('task_edited', 'task', { task_id: task.id, size_changed: size !== task.effort_size });
+    ctx.say('Task updated.'); onClose(); reload();
+  };
+  return (
+    <Sheet open={open} onClose={onClose}>
+      <Text style={s.h2}>Edit task</Text>
+      <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="Task title" />
+      <Text style={s.label}>Description (optional)</Text>
+      <TextInput style={[s.input, s.textarea]} value={desc} onChangeText={setDesc} placeholder="Add details if a one-line title isn't enough" multiline />
+      <Text style={s.label}>How big is it?</Text>
+      <View style={s.row}>{SIZES.map((z) => <Chip key={z} t={cap(z)} on={size === z} onPress={() => setSize(z)} />)}</View>
+      <Btn t="Save changes" disabled={!title.trim() || !changed} onPress={save} style={{ marginTop: 16 }} />
+      <Btn t="Cancel" kind="ghost" onPress={onClose} style={{ marginTop: 8 }} />
+    </Sheet>
+  );
+}
+
 /* ---------- task detail ---------- */
 function TaskScreen({ ctx, eid, tid, go }) {
   const { uid, log, say } = ctx;
@@ -427,7 +456,13 @@ function TaskScreen({ ctx, eid, tid, go }) {
   const [askId, setAskId] = useState(null);
   const [note, setNote] = useState('');
   const t = tasks.find((x) => x.id === tid);
-  if (!loaded || !t) return <Loading />;
+  if (!loaded) return <Loading />;
+  if (!t) return (
+    <View style={s.pad}>
+      <Pressable onPress={() => go({ name: 'event', eid })}><Text style={s.back}>‹ Back</Text></Pressable>
+      <Card><Text style={s.bold}>This task was deleted.</Text></Card>
+    </View>
+  );
 
   const nameOf = (id) => members.find((m) => m.id === id)?.name || 'Guest';
   const mine = t.assignees.includes(uid);
@@ -439,6 +474,11 @@ function TaskScreen({ ctx, eid, tid, go }) {
   const leave = async () => { await run(supabase.from('task_assignees').delete().match({ task_id: t.id, user_id: uid })); if (t.assignees.length <= 1 && t.status === 'in_progress') await setStatus('open'); reload(); };
   const done = async () => { if (await setStatus('done')) { setRating(null); setSheet('rate'); log('rating_started', 'task', { task_id: t.id }); reload(); } };
   const reopen = async () => { await setStatus('in_progress'); reload(); };
+  const remove = async () => {
+    if (!(await run(supabase.from('tasks').delete().eq('id', t.id)))) return;
+    log('task_deleted', 'task', { task_id: t.id, effort_size: t.effort_size });
+    say('Task deleted.'); go({ name: 'event', eid });
+  };
 
   const next = rating ? bump(t.effort_size, rating) : t.effort_size;
   const preview = !rating ? 'Pick one. It only updates the task’s size.'
@@ -485,7 +525,20 @@ function TaskScreen({ ctx, eid, tid, go }) {
           {mine ? <Btn t="Mark done" onPress={done} /> : <Btn t="Pick up this task" onPress={claim} />}
           {mine ? <Btn t="Leave this task" kind="ghost" onPress={leave} style={{ marginTop: 8 }} /> : null}
         </>) : <Btn t="Reopen" kind="ghost" onPress={reopen} />}
+        <View style={[s.row, { marginTop: 8 }]}>
+          <Btn t="Edit task" kind="ghost" onPress={() => setSheet('edit')} style={{ flex: 1 }} />
+          <Btn t="Delete task" kind="ghost" onPress={() => setSheet('delete')} style={{ flex: 1 }} />
+        </View>
       </ScrollView>
+
+      <EditTask open={sheet === 'edit'} onClose={() => setSheet(null)} ctx={ctx} task={t} reload={reload} />
+
+      <Sheet open={sheet === 'delete'} onClose={() => setSheet(null)}>
+        <Text style={s.h2}>Delete this task?</Text>
+        <Text style={s.mute}>“{t.title}” will be removed for everyone in the event. Its assignments, effort ratings and private requests go with it. This cannot be undone.</Text>
+        <Btn t="Delete task" onPress={remove} style={{ marginTop: 14, backgroundColor: C.warnInk }} />
+        <Btn t="Keep it" kind="ghost" onPress={() => setSheet(null)} style={{ marginTop: 8 }} />
+      </Sheet>
 
       <Sheet open={sheet === 'rate'} onClose={() => setSheet(null)}>
         <Text style={s.h2}>How much effort did this take?</Text>
