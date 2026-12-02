@@ -1,6 +1,4 @@
-export async function registerForPush({ notifications, device, constants, platform }) {
-  if (!device.isDevice) return { status: 'unsupported' };
-
+export async function registerForPush({ notifications, constants, platform }) {
   const projectId = constants.expoConfig?.extra?.eas?.projectId ?? constants.easConfig?.projectId;
   if (!projectId) return { status: 'no-project' };
 

@@ -10,7 +10,6 @@ const build = (overrides = {}) => {
   };
   return {
     notifications,
-    device: { isDevice: true, ...overrides.device },
     constants: { expoConfig: { extra: { eas: { projectId: 'proj-1' } } }, ...overrides.constants },
     platform: overrides.platform || 'ios',
   };
@@ -38,12 +37,6 @@ test('reports denied and never asks for a token when permission is refused', asy
   });
   expect(await registerForPush(deps)).toEqual({ status: 'denied' });
   expect(deps.notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
-});
-
-test('reports unsupported when not running on a device', async () => {
-  const deps = build({ device: { isDevice: false } });
-  expect(await registerForPush(deps)).toEqual({ status: 'unsupported' });
-  expect(deps.notifications.getPermissionsAsync).not.toHaveBeenCalled();
 });
 
 test('reports no-project when there is no EAS project id', async () => {
