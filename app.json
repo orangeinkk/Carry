@@ -19,6 +19,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-notifications"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c0b8f0a7-ca73-4536-b749-d9cb5a939dcb"
+      }
+    },
+    "owner": "kiandisuanco"
   }
 }

@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { SIZES, LABEL, loads, balanceState, bump, nudgeTasks } from './balance';
+import { usePush } from './push/usePush';
 
 const C = { bg: '#EEF3EE', ink: '#16261C', mute: '#66756B', green: '#24724D', dark: '#1B5B3C', card: '#fff',
   tint: '#E3F0E7', line: '#DCE6DE', warn: '#FBEDE3', warnInk: '#B4531F' };
@@ -108,7 +109,11 @@ export default function App() {
   }, [uid]);
   useEffect(() => { if (name) loadEvents(); }, [name, route.name, loadEvents]);
 
-  const ctx = { uid, name, events, log, say, loadEvents };
+  const [requestsTick, setRequestsTick] = useState(0);
+  const bumpRequests = useCallback(() => setRequestsTick((n) => n + 1), []);
+  usePush({ uid, name, onRoute: setRoute, onRequest: bumpRequests });
+
+  const ctx = { uid, name, events, log, say, loadEvents, requestsTick };
   const go = (r) => setRoute(r);
   if (!ready) return <Loading />;
 
@@ -197,7 +202,7 @@ function Home({ ctx, go }) {
       .eq('asked_user_id', uid).is('response', null);
     setReqs(data || []);
   }, [uid]);
-  useEffect(() => { loadReqs(); }, [loadReqs]);
+  useEffect(() => { loadReqs(); }, [loadReqs, ctx.requestsTick]);
 
   const respond = async (r, yes) => {
     await supabase.from('task_flags').update({ response: yes ? 'yes' : 'no' }).eq('id', r.id);
